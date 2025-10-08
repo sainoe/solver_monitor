@@ -1,28 +1,28 @@
-# Usage of ./solver_monitor:
+# Usage of ./solver_monitor
 
 ```
   -config string
-    	Path to the config file (default "config.toml")
+     Path to the config file (default "config.toml")
   -contract-address string
-    	Osmosis skip-go-fast contract address to monitor.
+     Osmosis skip-go-fast contract address to monitor.
   -db string
-    	Path to the db file (default "tx_data.db")
+     Path to the db file (default "tx_data.db")
   -interval int
-    	Polling interval in minutes (default 1)
+     Polling interval in minutes (default 1)
   -load-from-file string
-    	Load orders from file. If provided, all other arguments are ignored.
+     Load orders from file. If provided, all other arguments are ignored.
   -log-format string
-    	Set the log output format (default "json")
+     Set the log output format (default "json")
   -log-level string
-    	Set the logging level (default "INFO")
+     Set the logging level (default "INFO")
   -save-raw-tx
-    	Save raw tx responses to db
+     Save raw tx responses to db
   -server-addr string
-    	Server address to listen on (default ":8080")
+     Server address to listen on (default ":8080")
   -server-only
-    	Only run the server, don't fetch txs and dont start the cron job.
+     Only run the server, don't fetch txs and dont start the cron job.
   -skip-init
-    	Skip fetching state and txs on startup. Cron job will run on interval.
+     Skip fetching state and txs on startup. Cron job will run on interval.
 ```
 
 # API interface
@@ -99,7 +99,7 @@ curl 'localhost:8080/stats/orders_filled?filler=<osmosis-address>' | jq .
 
 ### Endpoint `/balances/latest`
 
-Returns latest balancess accross all known networks (USDC, ETH, OSMO).
+Returns latest balances across all known networks (USDC, ETH, OSMO).
 
 **Params**
 
@@ -137,7 +137,7 @@ curl localhost:8080/balances/latest | jq .
 
 ### Endpoint `/stats/orders_filled/fill_stats`
 
-Returns min/max fill amount and min/max revenues accross all known networks. Highest grossing orders are included in the response.
+Returns min/max fill amount and min/max revenues across all known networks. Highest grossing orders are included in the response.
 
 ```shell
 curl 'localhost:8080/stats/orders_filled/fill_stats?filler=<osmosis address>' | jq .
@@ -181,13 +181,16 @@ curl 'localhost:8080/stats/orders_filled/fill_stats?filler=<osmosis address>' | 
 Returns aggregated data about orders executed in given range, alongside volume and the fill amounts (min, avg, max).
 
 **Required args**
-* `network`: arbitrum, base, ethereum
+
+- `network`: arbitrum, base, ethereum
 
 **Optional args**
-* `filler` - solver osmosis address to filter by
-* `start_block` - reduces the output set; it will start from `start_block` - earlier blocks are ignored
+
+- `filler` - solver osmosis address to filter by
+- `start_block` - reduces the output set; it will start from `start_block` - earlier blocks are ignored
 
 Example:
+
 ```shell
 curl 'localhost:8080/stats/orders_filled/fills_in_range?network=ethereum&filler=osmo1xjuvq8mlmhc24l2ewya2uyyj9t6r0dcfdhza6h&start_block=27354010' | jq .
 {
@@ -206,4 +209,3 @@ curl 'localhost:8080/stats/orders_filled/fills_in_range?network=ethereum&filler=
   ]
 }
 ```
-

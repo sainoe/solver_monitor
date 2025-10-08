@@ -79,6 +79,15 @@ type FillStatsResponse struct {
 	MaxRevenueOrders []MaxFillOrderResponse `json:"max_revenue_details"`
 }
 
+type batchSettlementFee struct {
+	TxHash     string  `json:"tx_hash"`
+	Height     int64   `json:"height"`
+	Timestamp  int64   `json:"timestamp"`
+	GasUsedWei int64   `json:"gas_used_wei"` // value in wei -> gasUsed * gasPrice
+	GasUsedUsd float64 `json:"gas_used_usd"`
+	Network    string  `json:"network"`
+}
+
 func (m *Monitor) GetLatestUsdTokenPrice(token string) (float64, error) {
 	rows, err := m.db.Query(`
 		SELECT price_usd
@@ -565,4 +574,31 @@ func (m *Monitor) GetDbFillStats(filler string) (*FillStatsResponse, error) {
 	}
 
 	return &response, nil
+}
+
+func (m *Monitor) GetDbBatchSettlementFees(from int64) ([]batchSettlementFee, error) {
+	rows, err := m.db.Query(`
+		SELECT tx_hash, height, timestamp, gas_used_wei, gas_used_usd, network
+		FROM eth_tx_responses
+		WHERE valid = 0 AND timestamp >= ?
+		ORDER BY timestamp ASC
+	`, from)
+
+	if err != nil {
+		return nil, fmt.Errorf("query error: %w", err)
+	}
+	defer rows.Close()
+
+	var batchSettlementFees []batchSettlementFee
+	for rows.Next() {
+		batch := &batchSettlementFee{}
+
+		err := rows.Scan(&batch.TxHash, &batch.Height, &batch.Timestamp, &batch.GasUsedWei, &batch.GasUsedUsd, &batch.Network)
+		if err != nil {
+			return nil, fmt.Errorf("scan error: %w", err)
+		}
+		batchSettlementFees = append(batchSettlementFees, *batch)
+	}
+
+	return batchSettlementFees, nil
 }

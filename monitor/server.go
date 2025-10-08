@@ -31,6 +31,7 @@ func (s *Server) RunWithContext(ctx context.Context, addr string) error {
 	router.GET("/stats/orders_filled/fills_in_range", s.getOrderDetailsByRange)
 	router.GET("/stats/fees", s.getFeesStats)
 	router.GET("/balances/latest", s.getLatestBalances)
+	router.GET("/batch_settlement_fees.csv", s.getBatchSettlementFeesCSV)
 	// TODO: needs pagination so I'm temporarily removing this
 	// router.GET("/balances/range", s.getBalancesInTimeRange)
 
@@ -296,4 +297,60 @@ func (s *Server) getOrderDetailsByRange(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, gin.H{"orders": response})
+}
+
+func (s *Server) getBatchSettlementFeesCSV(c *gin.Context) {
+	// Get month range parameter, default 6 months
+	monthsRange := 6
+	if mp := c.Query("months"); mp != "" {
+		var err error
+		monthsRange, err = strconv.Atoi(mp)
+		if err != nil {
+			s.monitor.logger.Error().Err(err).Msg("failed to parse months parameter")
+			c.JSON(http.StatusBadRequest, gin.H{"error": "invalid months parameter"})
+			return
+		}
+		if monthsRange < 0 {
+			c.JSON(http.StatusBadRequest, gin.H{"error": "months must be positive"})
+			return
+		}
+	}
+
+	// Calculate start date: first day of the month N months ago
+	now := time.Now().UTC()
+	minDate := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -monthsRange, 0)
+
+	batchSettlementFees, err := s.monitor.GetDbBatchSettlementFees(minDate.Unix())
+	if err != nil {
+		s.monitor.logger.Error().Err(err).Msg("failed to get batch settlement fees")
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to get batch settlement fees"})
+		return
+	}
+
+	// Set headers for CSV download
+	c.Header("Content-Type", "text/csv")
+	c.Header("Content-Disposition", "attachment; filename=batch_settlement_fees.csv")
+
+	// Write CSV header
+	_, err = c.Writer.Write([]byte("timestamp, gas_used_wei, gas_used_usd, network, height, tx_hash\n"))
+	if err != nil {
+		s.monitor.logger.Error().Err(err).Msg("failed to write CSV header")
+		return
+	}
+
+	// Write CSV rows
+	for _, b := range batchSettlementFees {
+		dateTs := time.Unix(b.Timestamp, 0)
+		line := dateTs.Format(time.RFC3339) + "," +
+			strconv.FormatInt(b.GasUsedWei, 10) + "," +
+			strconv.FormatFloat(b.GasUsedUsd, 'f', -1, 64) + "," +
+			strconv.Quote(b.Network) + "," +
+			strconv.FormatInt(b.Height, 10) + "," +
+			strconv.Quote(b.TxHash) + "\n"
+		_, err = c.Writer.Write([]byte(line))
+		if err != nil {
+			s.monitor.logger.Error().Err(err).Msg("failed to write CSV row")
+			return
+		}
+	}
 }

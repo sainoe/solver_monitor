@@ -602,3 +602,32 @@ func (m *Monitor) GetDbBatchSettlementFees(from int64) ([]batchSettlementFee, er
 
 	return batchSettlementFees, nil
 }
+
+func (m *Monitor) GetDbOrdersFilled(from time.Time, filler string) ([]DbOrderFilled, error) {
+	rows, err := m.db.Query(`
+		SELECT t1.tx_hash, t1.sender, t1.amount_in, t1.amount_out, t1.source_domain, 
+		       t1.solver_revenue, t1.height, t1.code, t1.filler, t1.ingestion_timestamp
+		FROM tx_data t1
+		WHERE t1.filler = ? and t1.ingestion_timestamp >= ?
+		ORDER BY t1.ingestion_timestamp ASC
+	`, filler, from)
+	if err != nil {
+		return nil, fmt.Errorf("query error: %w", err)
+	}
+	defer rows.Close()
+
+	var orders []DbOrderFilled
+	for rows.Next() {
+		var order DbOrderFilled
+		err := rows.Scan(
+			&order.TxHash, &order.Sender, &order.AmountIn, &order.AmountOut,
+			&order.SourceDomain, &order.SolverRevenue, &order.Height, &order.Code,
+			&order.Filler, &order.IngestionTimestamp,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("scan error: %w", err)
+		}
+		orders = append(orders, order)
+	}
+	return orders, nil
+}
